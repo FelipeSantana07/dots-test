@@ -5,6 +5,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { AppThrottlerGuard } from './common/guards/throttler.guard.js';
 import { ConfigModule } from './config/config.module.js';
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     }),
     AuthModule,
     ProductsModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
   providers: [
