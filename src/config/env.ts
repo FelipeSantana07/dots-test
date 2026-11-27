@@ -19,13 +19,24 @@ const envSchema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
+  DATABASE_URL: z.string().min(1),
 });
 
 export type Env = z.infer<typeof envSchema>;
 
+/** Carrega o .env (Node >= 22) sem sobrescrever variaveis ja definidas. */
+export function loadEnvFile(): void {
+  try {
+    process.loadEnvFile();
+  } catch {
+    // sem .env: usa apenas as variaveis do ambiente (ex.: CI, container)
+  }
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
+    // Mostra apenas o NOME da variavel e o problema, nunca o valor (pode ser segredo).
     const issues = parsed.error.issues
       .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
       .join('\n');

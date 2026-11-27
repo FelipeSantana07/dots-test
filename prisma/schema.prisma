@@ -1,0 +1,153 @@
+// Schema da Dots Store API.
+// Valores monetarios sao guardados em CENTAVOS (Int) para evitar erros de ponto flutuante.
+// IDs sao UUID (S08) para nao expor sequencia nem permitir adivinhar registros.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+  runtime             = "nodejs"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  CUSTOMER
+  MASTER
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELED
+}
+
+model User {
+  id                  String     @id @default(uuid())
+  email               String     @unique
+  name                String
+  passwordHash        String
+  role                Role       @default(CUSTOMER)
+  status              UserStatus @default(ACTIVE)
+  // S03 - bloqueio progressivo apos tentativas de login com falha
+  failedLoginAttempts Int        @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  refreshTokens   RefreshToken[]
+  orders          Order[]
+  idempotencyKeys IdempotencyKey[]
+  auditLogs       AuditLog[]
+}
+
+// S02 - refresh token rotativo. Guardamos apenas o HASH do token.
+// familyId agrupa todos os tokens gerados a partir do mesmo login:
+// se um token ja usado for reapresentado (roubo), a familia inteira e revogada.
+model RefreshToken {
+  id         String    @id @default(uuid())
+  userId     String
+  familyId   String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String   @default("")
+  priceCents  Int
+  // CHECK (stock >= 0) adicionado na migration: ultima defesa contra estoque negativo (S16)
+  stock       Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItems OrderItem[]
+
+  @@index([active, name])
+}
+
+model Order {
+  id         String      @id @default(uuid())
+  userId     String
+  status     OrderStatus @default(PENDING)
+  totalCents Int
+  // S17 - pedido pendente expira e devolve o estoque
+  expiresAt  DateTime
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id])
+  items          OrderItem[]
+  idempotencyKey IdempotencyKey?
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
+}
+
+// Snapshot do preco e nome no momento da compra (S15):
+// alterar o produto depois nao muda pedidos antigos.
+model OrderItem {
+  id             String @id @default(uuid())
+  orderId        String
+  productId      String
+  productName    String
+  unitPriceCents Int
+  quantity       Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
+
+// S26 - Idempotency-Key: a mesma chave do mesmo usuario sempre devolve o mesmo pedido.
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  userId      String
+  key         String
+  requestHash String
+  orderId     String?  @unique
+  createdAt   DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@unique([userId, key])
+}
+
+// S22 - trilha de auditoria. metadata e JSON serializado SEM dados sensiveis.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   String   @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([action, createdAt])
+  @@index([actorId])
+}
