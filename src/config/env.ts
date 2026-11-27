@@ -28,6 +28,21 @@ const envSchema = z.object({
   // forjar X-Forwarded-For e burlar o rate limit por IP (S13).
   TRUST_PROXY: booleanFromString,
   DATABASE_URL: z.string().min(1),
+
+  // S05 - JWT. O segredo precisa ter entropia suficiente para HS256 (>= 32 bytes).
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(32, 'use pelo menos 32 caracteres aleatorios'),
+  JWT_ISSUER: z.string().min(1).default('dots-store-api'),
+  JWT_AUDIENCE: z.string().min(1).default('dots-store-clients'),
+  // Access token curto: se vazar, vale por pouco tempo (S02)
+  JWT_ACCESS_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(60)
+    .max(3600)
+    .default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
 });
 
 export type Env = z.infer<typeof envSchema>;
