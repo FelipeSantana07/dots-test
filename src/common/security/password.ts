@@ -12,7 +12,7 @@ const ARGON2_OPTIONS = {
   parallelism: 1,
 } as const;
 
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 8;
 // Limite superior evita DoS: hashear uma "senha" de 1 MB gasta CPU a toa.
 export const PASSWORD_MAX_LENGTH = 128;
 
