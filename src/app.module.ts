@@ -4,6 +4,8 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
+import { RolesGuard } from './auth/roles.guard.js';
+import { ProductsModule } from './products/products.module.js';
 import { AppThrottlerGuard } from './common/guards/throttler.guard.js';
 import { ConfigModule } from './config/config.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -19,12 +21,14 @@ import { PrismaModule } from './prisma/prisma.module.js';
       throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }],
     }),
     AuthModule,
+    ProductsModule,
   ],
   controllers: [HealthController],
   providers: [
-    // A ordem importa: primeiro autentica (preenche request.user),
-    // depois o rate limit usa o id do usuario como chave.
+    // A ordem importa: 1) autentica (preenche request.user),
+    // 2) confere o papel, 3) rate limit usando o id do usuario como chave.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
