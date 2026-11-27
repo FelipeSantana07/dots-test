@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+const booleanFromString = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
 /**
  * S21 - Validacao das variaveis de ambiente no boot.
  * Se algo estiver faltando ou invalido, a aplicacao NAO sobe (fail fast),
@@ -19,6 +24,9 @@ const envSchema = z.object({
         .map((origin) => origin.trim())
         .filter(Boolean),
     ),
+  // So ative atras de um proxy confiavel; do contrario o cliente pode
+  // forjar X-Forwarded-For e burlar o rate limit por IP (S13).
+  TRUST_PROXY: booleanFromString,
   DATABASE_URL: z.string().min(1),
 });
 
@@ -43,4 +51,14 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error(`Variaveis de ambiente invalidas:\n${issues}`);
   }
   return parsed.data;
+}
+
+/** Le e valida o ambiente uma unica vez (usado no bootstrap e no ConfigModule). */
+let cached: Env | undefined;
+export function getEnv(): Env {
+  if (!cached) {
+    loadEnvFile();
+    cached = validateEnv(process.env);
+  }
+  return cached;
 }
