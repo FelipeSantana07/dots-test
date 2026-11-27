@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Menor privilegio: o workflow so precisa ler o codigo
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: test
+      DATABASE_URL: file:./test.db
+      # Segredo apenas para o CI; nunca usar em outro ambiente
+      JWT_ACCESS_SECRET: ci-only-secret-not-for-production-use-0123456789
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # npm ci respeita o package-lock (instalacao reprodutivel)
+      - run: npm ci
+
+      # S24 - falha o build se houver vulnerabilidade alta ou critica
+      - run: npm audit --audit-level=high
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run build

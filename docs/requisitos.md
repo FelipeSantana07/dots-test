@@ -67,7 +67,7 @@ modo vulneravel, pagamento real, frontend, OAuth/MFA, load balancer, Redis, fila
 | S25 | Testes automatizados de cada protecao | - |
 | S26 | Idempotency-Key no `POST /v1/orders` | API6 |
 
-## Etapas de implementacao (1 commit cada)
+## Etapas de implementacao (1 commit cada) - concluidas
 
 1. Setup: NestJS + Fastify, TS strict, lint, validacao de env (S21)
 2. Banco: Prisma + SQLite, schema e seed do MASTER (S08, S11)

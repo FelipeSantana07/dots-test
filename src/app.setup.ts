@@ -4,6 +4,7 @@ import {
   FastifyAdapter,
   type NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Env } from './config/env.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 
@@ -76,4 +77,37 @@ export async function configureApp(
   app.useGlobalFilters(new AllExceptionsFilter());
   app.setGlobalPrefix('v1', { exclude: ['health'] });
   app.enableShutdownHooks();
+
+  // S23 - documentacao interativa SOMENTE fora de producao.
+  // Em producao, expor o mapa completo da API facilita o reconhecimento do atacante.
+  if (env.NODE_ENV === 'development') {
+    setupOpenApi(app);
+  }
+}
+
+function setupOpenApi(app: NestFastifyApplication) {
+  // A Swagger UI precisa carregar scripts/estilos proprios: CSP relaxada SO em /docs.
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('onSend', async (request, reply) => {
+    if (request.url.startsWith('/docs')) {
+      void reply.header(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+      );
+    }
+  });
+
+  const config = new DocumentBuilder()
+    .setTitle('Dots Store API')
+    .setDescription(
+      'API de estudo de seguranca (OWASP API Top 10). Rotas protegidas usam Bearer token.',
+    )
+    .setVersion('1.0')
+    .addBearerAuth()
+    .addSecurityRequirements('bearer')
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('docs', app, document, {
+    jsonDocumentUrl: 'docs/openapi.json',
+  });
 }

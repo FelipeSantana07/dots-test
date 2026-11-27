@@ -52,6 +52,11 @@ describe('Hardening base (S13, S19, S20)', () => {
     expect(JSON.stringify(res.body)).not.toContain('at ');
   });
 
+  it('nao expoe a documentacao OpenAPI fora de development (S23)', async () => {
+    await request(app.getHttpServer()).get('/docs').expect(404);
+    await request(app.getHttpServer()).get('/docs/openapi.json').expect(404);
+  });
+
   it('bloqueia com 429 apos exceder o rate limit (S13)', async () => {
     const server = app.getHttpServer();
     let last = 0;

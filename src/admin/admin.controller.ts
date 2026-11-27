@@ -7,6 +7,8 @@ import {
   Patch,
   Query,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { ApiZodBody, ApiZodQuery } from '../common/openapi.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { ClientIp, CurrentUser } from '../auth/decorators.js';
 import { Roles } from '../auth/roles.guard.js';
@@ -30,6 +32,7 @@ const uuid = new ParseUUIDPipe({ version: '4' });
 
 /** S06 - o controller inteiro e restrito ao MASTER. */
 @Roles('MASTER')
+@ApiTags('admin')
 @Controller('admin')
 export class AdminController {
   constructor(
@@ -37,6 +40,7 @@ export class AdminController {
     private readonly orders: OrdersService,
   ) {}
 
+  @ApiZodQuery(listAdminOrdersSchema)
   @Get('orders')
   listOrders(
     @Query(new ZodValidationPipe(listAdminOrdersSchema))
@@ -45,6 +49,7 @@ export class AdminController {
     return this.admin.listOrders(query);
   }
 
+  @ApiZodBody(changeOrderStatusSchema)
   @Patch('orders/:id/status')
   changeOrderStatus(
     @Param('id', uuid) id: string,
@@ -56,6 +61,7 @@ export class AdminController {
     return this.orders.changeStatus(id, body.status, user.sub, ip);
   }
 
+  @ApiZodQuery(listUsersSchema)
   @Get('users')
   listUsers(
     @Query(new ZodValidationPipe(listUsersSchema)) query: ListUsersQuery,
@@ -63,6 +69,7 @@ export class AdminController {
     return this.admin.listUsers(query);
   }
 
+  @ApiZodBody(changeUserStatusSchema)
   @Patch('users/:id/status')
   changeUserStatus(
     @Param('id', uuid) id: string,
@@ -74,6 +81,7 @@ export class AdminController {
     return this.admin.changeUserStatus(id, body, user.sub, ip);
   }
 
+  @ApiZodQuery(listAuditLogsSchema)
   @Get('audit-logs')
   listAuditLogs(
     @Query(new ZodValidationPipe(listAuditLogsSchema))

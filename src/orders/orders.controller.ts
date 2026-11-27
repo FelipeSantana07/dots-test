@@ -10,6 +10,8 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
+import { ApiHeader, ApiTags } from '@nestjs/swagger';
+import { ApiZodBody, ApiZodQuery } from '../common/openapi.js';
 import { Throttle } from '@nestjs/throttler';
 import type { FastifyReply } from 'fastify';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -30,12 +32,19 @@ const uuid = new ParseUUIDPipe({ version: '4' });
 
 /** Compra e exclusiva de clientes: o MASTER administra, nao compra. */
 @Roles('CUSTOMER')
+@ApiTags('orders')
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
   // S17 - no maximo 5 pedidos por minuto por usuario
   @Throttle({ default: { limit: ORDER_LIMITS.ordersPerMinute, ttl: 60_000 } })
+  @ApiZodBody(createOrderSchema)
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description: 'UUID gerado pelo cliente por compra (S26)',
+  })
   @Post()
   async create(
     // @Headers nao aceita pipes no Nest: a validacao e feita logo abaixo
@@ -55,6 +64,7 @@ export class OrdersController {
     return result.order;
   }
 
+  @ApiZodQuery(listOrdersSchema)
   @Get()
   list(
     @Query(new ZodValidationPipe(listOrdersSchema)) query: ListOrdersQuery,
