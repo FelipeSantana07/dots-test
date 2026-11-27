@@ -1,0 +1,26 @@
+# dependencias e build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# segredos: nunca versionar
+.env
+.env.*
+!.env.example
+
+# banco local SQLite
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# gerado pelo Prisma
+src/generated/
+
+# sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
