@@ -8,7 +8,8 @@ Projeto de estudo de seguranca de APIs. Referencia: OWASP API Security Top 10 (2
 |---|---|
 | Linguagem | TypeScript (strict) |
 | Framework | NestJS 12 + adapter Fastify |
-| Banco | SQLite via Prisma (migravel para PostgreSQL trocando o provider) |
+| Banco | PostgreSQL 17 via Prisma (adapter `pg`) |
+| Infra local | Docker + docker-compose |
 | Autenticacao | JWT (access curto) + refresh token rotativo |
 | Testes | Vitest + Supertest |
 
@@ -77,3 +78,13 @@ modo vulneravel, pagamento real, frontend, OAuth/MFA, load balancer, Redis, fila
 6. Pedidos (F08-F09, S07, S15-S17, S26)
 7. Admin e auditoria (F10-F12, S22)
 8. OpenAPI, testes de seguranca e CI (S23-S25)
+
+## Etapa 0 da fase de escala (branch `feat/postgres-docker`)
+
+1. Migracao de SQLite para PostgreSQL (buscas case-insensitive, banco de teste isolado)
+2. Correcao de condicoes de corrida expostas pela concorrencia real do PostgreSQL:
+   contador de bloqueio de login (S03) e limite de pedidos pendentes (S17)
+3. Docker: imagem multi-stage sem root e docker-compose com PostgreSQL
+4. Documentacao
+
+Proximas etapas: hospedagem com CD, observabilidade, teste de carga, Redis e fila.
