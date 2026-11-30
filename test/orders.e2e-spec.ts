@@ -163,6 +163,29 @@ describe('Pedidos (S07, S15, S16, S17, S26)', () => {
     await postOrder(accessToken, item(1)).expect(409);
   });
 
+  it('limite de pendentes vale mesmo com pedidos simultaneos (S17)', async () => {
+    const product = await createProduct(100);
+    const { user, accessToken } = await createCustomerWithToken(app, prisma);
+
+    // 5 pedidos EM PARALELO do mesmo cliente (cabe na cota de 5 pedidos/minuto)
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        postOrder(accessToken, [{ productId: product.id, quantity: 1 }]),
+      ),
+    );
+    const statuses = results.map((r) => r.status).sort((x, y) => x - y);
+    expect(statuses).toEqual([201, 201, 201, 409, 409]);
+
+    const pending = await prisma.order.count({
+      where: { userId: user.id, status: 'PENDING' },
+    });
+    expect(pending).toBe(3);
+    const after = await prisma.product.findUniqueOrThrow({
+      where: { id: product.id },
+    });
+    expect(after.stock).toBe(97);
+  });
+
   it('pedido pendente expirado e cancelado e devolve o estoque (S17)', async () => {
     const product = await createProduct(3);
     const { accessToken } = await createCustomerWithToken(app, prisma);

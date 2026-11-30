@@ -109,6 +109,31 @@ describe('Autenticacao (S01-S05, S09, S10)', () => {
       .expect(401);
   });
 
+  it('conta todas as falhas de login simultaneas, sem perder incrementos (S03)', async () => {
+    const email = uniqueEmail();
+    await prisma.user.create({
+      data: {
+        email,
+        name: 'Alvo',
+        passwordHash: await hashPassword(STRONG_PASSWORD),
+      },
+    });
+
+    // 5 senhas erradas EM PARALELO (cabe na cota de 5 logins/minuto)
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app.getHttpServer())
+          .post('/v1/auth/login')
+          .send({ email, password: 'Senha-Errada-Mesmo-123' }),
+      ),
+    );
+    expect(results.map((r) => r.status)).toEqual([401, 401, 401, 401, 401]);
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    expect(user.failedLoginAttempts).toBe(5);
+    expect(user.lockedUntil!.getTime()).toBeGreaterThan(Date.now());
+  });
+
   it('limita tentativas de login por IP com 429 (S03)', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {

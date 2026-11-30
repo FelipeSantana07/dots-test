@@ -105,7 +105,7 @@ export class AuthService {
     }
 
     if (!passwordOk) {
-      await this.registerFailure(user.id, user.failedLoginAttempts + 1, ip);
+      await this.registerFailure(user.id, ip);
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
@@ -168,7 +168,19 @@ export class AuthService {
     });
   }
 
-  private async registerFailure(userId: string, attempts: number, ip: string) {
+  /**
+   * O contador e incrementado PELO BANCO (UPDATE ... SET x = x + 1).
+   * Ler o valor e gravar "valor + 1" na aplicacao perderia incrementos com
+   * tentativas simultaneas: 5 senhas erradas em paralelo leriam 0 e gravariam 1,
+   * e o bloqueio nunca dispararia (race condition exploravel em brute force).
+   */
+  private async registerFailure(userId: string, ip: string) {
+    const { failedLoginAttempts: attempts } = await this.prisma.user.update({
+      where: { id: userId },
+      data: { failedLoginAttempts: { increment: 1 } },
+      select: { failedLoginAttempts: true },
+    });
+
     let lockedUntil: Date | null = null;
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       // 15 min, 30 min, 60 min... ate 24h
@@ -178,11 +190,11 @@ export class AuthService {
         MAX_LOCK_MINUTES,
       );
       lockedUntil = new Date(Date.now() + minutes * 60_000);
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { lockedUntil },
+      });
     }
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { failedLoginAttempts: attempts, lockedUntil },
-    });
     await this.audit.log({
       action: lockedUntil ? 'auth.account_locked' : 'auth.login_failed',
       actorId: userId,
