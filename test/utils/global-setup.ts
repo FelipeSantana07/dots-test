@@ -1,15 +1,10 @@
 import { execSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { resolveTestDatabaseUrl } from './test-database.js';
 
-export const TEST_DATABASE_URL = 'file:./test.db';
-
-/** Recria o banco de teste do zero antes da suite e2e. */
+/** Recria o banco de teste do zero (drop + migrations) antes da suite e2e. */
 export default function setup() {
-  for (const suffix of ['', '-journal', '-wal', '-shm']) {
-    rmSync(`./test.db${suffix}`, { force: true });
-  }
-  execSync('npx prisma migrate deploy', {
+  execSync('npx prisma migrate reset --force', {
     stdio: 'ignore',
-    env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
+    env: { ...process.env, DATABASE_URL: resolveTestDatabaseUrl() },
   });
 }

@@ -4,7 +4,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
@@ -19,7 +19,8 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   constructor(@Inject(ENV) env: Env) {
-    super({ adapter: new PrismaBetterSqlite3({ url: env.DATABASE_URL }) });
+    // Pool de conexoes do driver pg; a string vem validada do env (S21)
+    super({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
   }
 
   async onModuleInit() {

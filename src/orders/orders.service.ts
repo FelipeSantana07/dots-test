@@ -50,18 +50,10 @@ export class OrdersService {
     const replay = await this.findReplay(userId, idempotencyKey, requestHash);
     if (replay) return replay;
 
-    // S17 - limite de pedidos pendentes (evita "segurar" estoque sem pagar)
-    const pending = await this.prisma.order.count({
-      where: { userId, status: 'PENDING' },
-    });
-    if (pending >= ORDER_LIMITS.maxPendingOrders) {
-      throw new ConflictException(
-        `Limite de ${ORDER_LIMITS.maxPendingOrders} pedidos pendentes atingido. Pague ou cancele um pedido.`,
-      );
-    }
-
     try {
       const order = await this.prisma.$transaction(async (tx) => {
+        await this.assertPendingLimit(tx, userId);
+
         // Registrar a chave DENTRO da transacao: se o pedido falhar (sem estoque),
         // a chave e desfeita junto e o cliente pode tentar de novo com ela.
         const key = await tx.idempotencyKey.create({
@@ -122,6 +114,27 @@ export class OrdersService {
         throw new ConflictException('Pedido com esta chave em processamento');
       }
       throw error;
+    }
+  }
+
+  /**
+   * S17 - limite de pedidos pendentes (evita "segurar" estoque sem pagar).
+   *
+   * Contar FORA da transacao deixa uma janela: 5 pedidos simultaneos do mesmo
+   * cliente contariam 2 pendentes e todos passariam. O SELECT ... FOR UPDATE
+   * trava a linha do usuario ate o fim da transacao, entao pedidos do MESMO
+   * cliente entram em fila; clientes diferentes seguem em paralelo.
+   * Query parametrizada (tagged template), nunca $queryRawUnsafe (S11).
+   */
+  private async assertPendingLimit(tx: Tx, userId: string) {
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    const pending = await tx.order.count({
+      where: { userId, status: 'PENDING' },
+    });
+    if (pending >= ORDER_LIMITS.maxPendingOrders) {
+      throw new ConflictException(
+        `Limite de ${ORDER_LIMITS.maxPendingOrders} pedidos pendentes atingido. Pague ou cancele um pedido.`,
+      );
     }
   }
 

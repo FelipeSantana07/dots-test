@@ -27,7 +27,10 @@ const envSchema = z.object({
   // So ative atras de um proxy confiavel; do contrario o cliente pode
   // forjar X-Forwarded-For e burlar o rate limit por IP (S13).
   TRUST_PROXY: booleanFromString,
-  DATABASE_URL: z.string().min(1),
+  // Falha cedo se sobrar uma URL antiga do SQLite (file:...) no .env
+  DATABASE_URL: z
+    .string()
+    .regex(/^postgres(ql)?:\/\//, 'use uma URL postgresql://'),
 
   // S05 - JWT. O segredo precisa ter entropia suficiente para HS256 (>= 32 bytes).
   JWT_ACCESS_SECRET: z

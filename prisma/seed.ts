@@ -4,7 +4,7 @@
  *
  * Uso: defina MASTER_EMAIL e MASTER_PASSWORD no .env e rode `npm run db:seed`.
  */
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import {
   checkPasswordPolicy,
@@ -29,7 +29,9 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url }) });
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: url }),
+});
 
 try {
   const passwordHash = await hashPassword(password);

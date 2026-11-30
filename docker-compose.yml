@@ -1,0 +1,75 @@
+# Ambiente local com Docker. Os valores vem do .env (veja .env.example).
+#
+#   docker compose up -d postgres              # so o banco (use com npm run start:dev)
+#   docker compose up -d --build               # banco + migrations + API em modo producao
+#   docker compose run --rm migrate npm run db:seed   # cria o MASTER
+#
+name: dots-store
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dots}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-dots}
+    # Porta publicada SOMENTE no localhost: o banco nao fica exposto na rede
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Cria o banco dos testes e2e (roda so na primeira vez, com o volume vazio)
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Roda "prisma migrate deploy" e encerra. A API so sobe se ele terminar com sucesso.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dots}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dots}
+      # usados apenas pelo seed (npm run db:seed)
+      MASTER_EMAIL: ${MASTER_EMAIL:-}
+      MASTER_PASSWORD: ${MASTER_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      target: runtime
+    restart: unless-stopped
+    # Somente as variaveis que a API usa (o seed e os testes ficam de fora)
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dots}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dots}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina JWT_ACCESS_SECRET no .env}
+      JWT_ISSUER: ${JWT_ISSUER:-dots-store-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-dots-store-clients}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-7}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Hardening do container
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:

@@ -64,7 +64,7 @@ describe('maquina de estados do pedido', () => {
 
 describe('validacao do ambiente (S21)', () => {
   const base = {
-    DATABASE_URL: 'file:./x.db',
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/x',
     JWT_ACCESS_SECRET: 'a'.repeat(32),
   };
 
@@ -85,5 +85,11 @@ describe('validacao do ambiente (S21)', () => {
     expect(() => validateEnv({ JWT_ACCESS_SECRET: 'a'.repeat(32) })).toThrow(
       /DATABASE_URL/,
     );
+  });
+
+  it('recusa URL antiga do SQLite', () => {
+    expect(() =>
+      validateEnv({ ...base, DATABASE_URL: 'file:./dev.db' }),
+    ).toThrow(/DATABASE_URL/);
   });
 });

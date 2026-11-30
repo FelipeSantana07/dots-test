@@ -64,7 +64,9 @@ export class AdminService {
   async listUsers(query: ListUsersQuery) {
     const where: Prisma.UserWhereInput = {
       ...(query.status ? { status: query.status } : {}),
-      ...(query.search ? { email: { contains: query.search } } : {}),
+      ...(query.search
+        ? { email: { contains: query.search, mode: 'insensitive' } }
+        : {}),
     };
     const [users, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
