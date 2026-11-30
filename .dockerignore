@@ -1,0 +1,31 @@
+# So o necessario entra no contexto do build: menos tamanho e nenhum segredo.
+
+# segredos: NUNCA dentro da imagem
+.env
+.env.*
+
+# gerados localmente (a imagem gera os proprios)
+node_modules
+dist
+coverage
+src/generated
+*.tsbuildinfo
+
+# bancos locais antigos do SQLite
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# nao usados no build
+.git
+.github
+.claude
+.vscode
+.idea
+test
+docs
+*.md
+Dockerfile
+docker-compose.yml
+*.log

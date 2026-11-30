@@ -64,3 +64,22 @@ jobs:
       - run: npm test
       - run: npm run test:e2e
       - run: npm run build
+
+  # Garante que as imagens continuam buildando e que o compose e valido
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # Valores ficticios so para validar a sintaxe do compose
+      - name: Valida docker-compose.yml
+        env:
+          POSTGRES_PASSWORD: ci-validation-only
+          JWT_ACCESS_SECRET: ci-validation-only-0123456789abcdefghij
+        run: docker compose config --quiet
+
+      - run: docker build --target migrate -t dots-store-api:migrate .
+      - run: docker build --target runtime -t dots-store-api:ci .
