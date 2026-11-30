@@ -8,7 +8,7 @@ export default defineConfig({
     include: ['test/**/*.e2e-spec.ts'],
     globalSetup: ['./test/utils/global-setup.ts'],
     setupFiles: ['./test/utils/setup-env.ts'],
-    // SQLite: um arquivo de teste por vez para evitar disputa pelo banco
+    // Um arquivo por vez: todos compartilham o mesmo banco de teste
     fileParallelism: false,
     testTimeout: 20_000,
   },

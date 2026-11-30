@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
@@ -58,6 +59,22 @@ describe('Produtos e RBAC (S06, S09, S10, S12, S14)', () => {
       .expect(200);
     expect(pub.body.inStock).toBe(true);
     expect(pub.body.stock).toBeUndefined();
+  });
+
+  it('busca por nome ignora maiusculas e minusculas', async () => {
+    const server = app.getHttpServer();
+    const tag = randomUUID().slice(0, 8);
+    await request(server)
+      .post('/v1/products')
+      .set('Authorization', `Bearer ${masterToken}`)
+      .send({ ...newProduct, name: `Mouse Gamer ${tag}` })
+      .expect(201);
+
+    const res = await request(server)
+      .get('/v1/products')
+      .query({ search: `mouse gamer ${tag.toUpperCase()}` })
+      .expect(200);
+    expect(res.body.data).toHaveLength(1);
   });
 
   it('remove HTML da descricao - XSS armazenado (S12)', async () => {

@@ -44,6 +44,17 @@ describe('Admin e auditoria (F10-F12, S06, S22)', () => {
     }
   });
 
+  it('busca de usuarios por e-mail ignora maiusculas e minusculas', async () => {
+    const { user } = await createCustomerWithToken(app, prisma);
+    const res = await asMaster(
+      request(app.getHttpServer())
+        .get('/v1/admin/users')
+        .query({ search: user.email.toUpperCase() }),
+    ).expect(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].id).toBe(user.id);
+  });
+
   it('respeita a maquina de estados do pedido', async () => {
     const product = await prisma.product.create({
       data: { name: 'Produto', priceCents: 100, stock: 5 },

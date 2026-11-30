@@ -21,7 +21,9 @@ export class ProductsService {
     // S11 - filtros montados como objeto do Prisma (parametrizado), nunca SQL concatenado
     const where: Prisma.ProductWhereInput = {
       ...(options.admin ? {} : { active: true }),
-      ...(query.search ? { name: { contains: query.search } } : {}),
+      ...(query.search
+        ? { name: { contains: query.search, mode: 'insensitive' } }
+        : {}),
       ...(query.minPrice !== undefined || query.maxPrice !== undefined
         ? { priceCents: { gte: query.minPrice, lte: query.maxPrice } }
         : {}),
