@@ -1,0 +1,43 @@
+# Blueprint do Render (https://render.com/docs/blueprint-spec)
+# O banco fica no Neon; aqui so existe a API. Passo a passo em docs/deploy-render.md.
+#
+# Plano free: sem pre-deploy command. As migrations rodam DA SUA MAQUINA contra o
+# Neon (npm run db:deploy) ANTES de dar merge em um PR que mude o schema.
+
+services:
+  - type: web
+    name: dots-store-api
+    runtime: docker
+    plan: free
+    # Nao da para mudar depois de criado. Crie o projeto do Neon na mesma
+    # regiao (AWS us-east-1 / N. Virginia) para a latencia entre os dois ser minima.
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # O Render builda o ultimo estagio do Dockerfile ("runtime")
+    healthCheckPath: /health
+    # So faz deploy depois que o CI do GitHub (lint, testes, build) passar
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3000'
+      # A API fica atras do proxy do Render: sem isto, todos os clientes
+      # aparecem com o IP do proxy e dividem o mesmo rate limit.
+      - key: TRUST_PROXY
+        value: 'true'
+      # Connection string DIRETA do Neon (host sem "-pooler"), com sslmode=require.
+      # Pedida no painel ao criar o Blueprint; nunca versionada.
+      - key: DATABASE_URL
+        sync: false
+      # Origens do frontend, separadas por virgula (pode ficar vazio)
+      - key: CORS_ORIGINS
+        sync: false
+      # Gerado pelo Render (256 bits em base64): o segredo nunca passa pela sua maquina
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_ISSUER
+        value: dots-store-api
+      - key: JWT_AUDIENCE
+        value: dots-store-clients
