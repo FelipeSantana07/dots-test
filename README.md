@@ -63,6 +63,11 @@ Pare com `docker compose down` (os dados ficam no volume `pgdata`;
 - Health check: `GET http://localhost:3000/health`
 - Documentacao interativa (somente em `NODE_ENV=development`): `http://localhost:3000/docs`
 
+## Deploy
+
+API no Render (plano free, via [`render.yaml`](render.yaml)) com o banco no Neon.
+Passo a passo, migrations e cuidados de seguranca: [docs/deploy-render.md](docs/deploy-render.md).
+
 ## Scripts
 
 | Script | O que faz |
